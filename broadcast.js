@@ -9,7 +9,7 @@ const FormData = require("form-data");
 const PHONE_ID = process.env.PHONE_NUMBER_ID;
 const TOKEN    = process.env.ACCESS_TOKEN;
 
-const TEMPLATE_NAME = "wipz_catalog_pdf"; // approved document-header template
+const TEMPLATE_NAME = "wipz_dec_catalogue_pdf"; // approved document-header template
 const TEMPLATE_LANG = "mr";               // must match the template's language in Meta
 
 const CSV_PATH   = "./retailers_clean.csv"; // phone,shop,city
