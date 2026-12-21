@@ -1,11 +1,6 @@
 // broadcast.js
-// One-off script to send a WhatsApp template to all retailers.
-// Run with: node broadcast.js
-//
-// Requires the same env vars your bot already uses on Render:
-//   PHONE_NUMBER_ID, ACCESS_TOKEN
-// You can run this LOCALLY (export those two vars in your shell first)
-// or via the GitHub Actions workflow — it does not need Render at all.
+// One-off script to send a WhatsApp document (PDF) template to all retailers.
+// Runs via the GitHub Actions workflow (needs PHONE_NUMBER_ID and ACCESS_TOKEN as GitHub secrets).
 
 const fs       = require("fs");
 const axios    = require("axios");
@@ -14,19 +9,19 @@ const FormData = require("form-data");
 const PHONE_ID = process.env.PHONE_NUMBER_ID;
 const TOKEN    = process.env.ACCESS_TOKEN;
 
-const TEMPLATE_NAME = "wipz_catalog_pdf"; // <-- set to your approved document template name
-const TEMPLATE_LANG = "mr";               // confirm this matches the template's submitted language
+const TEMPLATE_NAME = "wipz_catalog_pdf"; // approved document-header template
+const TEMPLATE_LANG = "mr";               // must match the template's language in Meta
 
 const CSV_PATH   = "./retailers_clean.csv"; // phone,shop,city
-const BATCH_SIZE = 40;     // messages per batch
-const BATCH_DELAY_MS = 5000; // pause between batches (5s)
+const BATCH_SIZE = 40;        // messages per batch
+const BATCH_DELAY_MS = 5000;  // pause between batches (5s)
 const PER_MSG_DELAY_MS = 250; // small stagger within a batch
 
 // ---- Document to send ----
-// Add the PDF file to your repo root (or any path) and point to it here.
-const DOCUMENT_PATH     = "./WIPZ Women Footwear Catalogue 2026.pdf";
+// The PDF must be in the repo root with exactly this name.
+const DOCUMENT_PATH     = "./catalog.pdf";
 const DOCUMENT_MIME     = "application/pdf";
-const DOCUMENT_FILENAME = "WIPZ_Catalog.pdf"; // shown as the filename in the chat
+const DOCUMENT_FILENAME = "WIPZ_Women_Footwear_Catalogue_Dec_2026.pdf"; // name shown in the retailer's chat
 
 const LOG_SUCCESS = "./broadcast_success.log";
 const LOG_FAILED  = "./broadcast_failed.log";
@@ -42,8 +37,7 @@ function loadRetailers() {
   }).filter(r => /^\d{12}$/.test(r.phone)); // 91 + 10 digits
 }
 
-// Uploads the file once to Meta's own servers and returns a media_id
-// you can reuse for every message in this run — no external hosting needed.
+// Uploads the PDF once to Meta and returns a media_id reused for every message.
 async function uploadMediaToMeta(filePath, mimeType) {
   const form = new FormData();
   form.append("file", fs.createReadStream(filePath), { contentType: mimeType });
@@ -53,7 +47,7 @@ async function uploadMediaToMeta(filePath, mimeType) {
   const res = await axios.post(
     `https://graph.facebook.com/v25.0/${PHONE_ID}/media`,
     form,
-    { headers: { Authorization: `Bearer ${TOKEN}`, ...form.getHeaders() } }
+    { headers: { Authorization: `Bearer ${TOKEN}`, ...form.getHeaders() }, maxBodyLength: Infinity }
   );
   return res.data.id;
 }
@@ -67,14 +61,6 @@ function buildComponents(retailer, mediaId) {
       ]
     }
   ];
-  // If the body also has a variable (e.g. {{1}} for shop name), add a
-  // second component here:
-  // {
-  //   type: "body",
-  //   parameters: [
-  //     { type: "text", text: retailer.shop || "Retailer" }
-  //   ]
-  // }
 }
 
 async function sendTemplate(retailer, mediaId) {
